@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -114,7 +114,7 @@ export default function TasksPage() {
       if (!isMember) {
         try {
           const teamRes = await api.get<{ success: boolean; data: { members: MemberOption[] } }>(
-            '/org/team'
+            '/org/members'
           );
           setMembers(teamRes.data.data?.members || []);
         } catch {
