@@ -1,7 +1,7 @@
 ﻿import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 const RAW_API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:24000/api').replace(/\/+$/, '');
-const API_BASE_URL = RAW_API_URL.endsWith('/api') ? RAW_API_URL : ${RAW_API_URL}/api;
+const API_BASE_URL = RAW_API_URL.endsWith('/api') ? RAW_API_URL : RAW_API_URL + '/api';
 
 export const TOKEN_STORAGE_KEY = 'flowsuite_tokens';
 export const USER_STORAGE_KEY = 'flowsuite_user';
