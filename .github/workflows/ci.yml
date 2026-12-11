@@ -1,0 +1,68 @@
+﻿name: FlowSuite CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: flowsuite
+          POSTGRES_PASSWORD: flowsuite_secret
+          POSTGRES_DB: flowsuite_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install & Test Backend (Vitest + Coverage)
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://flowsuite:flowsuite_secret@localhost:5432/flowsuite_db?schema=public
+          REDIS_URL: redis://localhost:6379
+          JWT_ACCESS_SECRET: ci-access-secret-key-flowsuite-2026
+          JWT_REFRESH_SECRET: ci-refresh-secret-key-flowsuite-2026
+          PORT: 4000
+          CORS_ORIGIN: http://localhost:5173
+          NODE_ENV: test
+        run: |
+          npm ci
+          npx prisma db push
+          npx prisma db seed
+          npx vitest run --coverage
+
+      - name: Install, Typecheck & Build Frontend
+        working-directory: client
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build

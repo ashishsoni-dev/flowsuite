@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: flowsuite-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flowsuite
+      POSTGRES_PASSWORD: flowsuite_secret
+      POSTGRES_DB: flowsuite_db
+    ports:
+      - "25432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowsuite -d flowsuite_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: flowsuite-redis
+    restart: unless-stopped
+    ports:
+      - "26379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: flowsuite-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      CLIENT_URL: http://localhost:25173
+      DATABASE_URL: postgresql://flowsuite:flowsuite_secret@postgres:5432/flowsuite_db?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: flowsuite-dev-access-secret-change-in-prod-2026
+      JWT_REFRESH_SECRET: flowsuite-dev-refresh-secret-change-in-prod-2026
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+    ports:
+      - "24000:4000"
+
+  web:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: flowsuite-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      VITE_API_URL: http://localhost:24000/api
+    ports:
+      - "25173:5173"
+
+volumes:
+  postgres_data:
+  redis_data:

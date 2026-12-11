@@ -1,0 +1,241 @@
+﻿openapi: 3.0.3
+info:
+  title: FlowSuite Multi-Tenant SaaS API
+  version: 1.0.0
+  description: REST API for FlowSuite multi-tenant workspace management, RBAC, projects, tasks, customers, billing, and audit logs.
+servers:
+  - url: http://localhost:24000
+    description: Docker Compose Local API
+  - url: http://localhost:4000
+    description: Local Node Dev Server
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+            statusCode:
+              type: integer
+              example: 400
+security:
+  - BearerAuth: []
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: Service healthy
+  /api/plans:
+    get:
+      summary: List active subscription plans
+      security: []
+      responses:
+        '200':
+          description: Active plans list
+  /api/auth/register:
+    post:
+      summary: Register a new user and create an Organization (OWNER)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, organizationName]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                organizationName: { type: string }
+      responses:
+        '201': { description: Workspace and session created }
+        '400': { description: Validation error }
+  /api/auth/login:
+    post:
+      summary: Authenticate user and issue access + refresh tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Authenticated session }
+        '401': { description: Invalid credentials }
+  /api/auth/refresh:
+    post:
+      summary: Rotate access token using a valid refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200': { description: New access token issued }
+        '401': { description: Invalid or expired refresh token }
+  /api/auth/forgot-password:
+    post:
+      summary: Request password reset token
+      security: []
+      responses:
+        '200': { description: Password reset initiated }
+  /api/auth/reset-password:
+    post:
+      summary: Confirm password reset with token
+      security: []
+      responses:
+        '200': { description: Password updated }
+  /api/auth/me:
+    get:
+      summary: Get current authenticated user, role, organization, and active plan
+      responses:
+        '200': { description: Current user profile }
+  /api/org/members:
+    get:
+      summary: List organization members and pending invites
+      responses:
+        '200': { description: Organization team list }
+  /api/org/invites:
+    post:
+      summary: Invite a user to the organization (OWNER, ADMIN)
+      responses:
+        '201': { description: Invite created }
+        '403': { description: Seat limit exceeded or insufficient role }
+  /api/org/invites/accept:
+    post:
+      summary: Accept organization invite and create account
+      security: []
+      responses:
+        '201': { description: Invite accepted and session created }
+  /api/org/members/{memberId}/role:
+    patch:
+      summary: Update a member's role (OWNER only)
+      responses:
+        '200': { description: Role updated }
+        '403': { description: Forbidden }
+        '404': { description: Member not found in organization }
+  /api/org/members/{memberId}:
+    delete:
+      summary: Remove a member from the organization (OWNER only)
+      responses:
+        '200': { description: Member removed }
+  /api/org/audit-logs:
+    get:
+      summary: Query paginated organization audit logs (OWNER, ADMIN)
+      responses:
+        '200': { description: Audit logs page }
+  /api/dashboard:
+    get:
+      summary: Get role-adaptive workspace summary and plan usage meters
+      responses:
+        '200': { description: Dashboard telemetry }
+  /api/customers:
+    get:
+      summary: List organization customers
+      responses:
+        '200': { description: Customers list }
+    post:
+      summary: Create customer (OWNER, ADMIN, MANAGER)
+      responses:
+        '201': { description: Customer created }
+  /api/customers/{id}:
+    patch:
+      summary: Update customer (OWNER, ADMIN, MANAGER)
+      responses:
+        '200': { description: Customer updated }
+        '404': { description: Customer not found }
+    delete:
+      summary: Delete customer (OWNER, ADMIN, MANAGER)
+      responses:
+        '200': { description: Customer deleted }
+  /api/projects:
+    get:
+      summary: List projects (role-scoped; MEMBER sees assigned only)
+      responses:
+        '200': { description: Projects list }
+    post:
+      summary: Create project within plan project limit (OWNER, ADMIN, MANAGER)
+      responses:
+        '201': { description: Project created }
+        '403': { description: Project quota exceeded or insufficient role }
+  /api/projects/{id}:
+    patch:
+      summary: Update or archive project
+      responses:
+        '200': { description: Project updated }
+    delete:
+      summary: Delete project
+      responses:
+        '200': { description: Project deleted }
+  /api/tasks:
+    get:
+      summary: List tasks (role-scoped; MEMBER sees assigned only)
+      responses:
+        '200': { description: Tasks list }
+    post:
+      summary: Create and assign task (OWNER, ADMIN, MANAGER)
+      responses:
+        '201': { description: Task created }
+  /api/tasks/{id}:
+    patch:
+      summary: Update task details or status (MEMBER can update assigned task status)
+      responses:
+        '200': { description: Task updated }
+    delete:
+      summary: Delete task (OWNER, ADMIN, MANAGER)
+      responses:
+        '200': { description: Task deleted }
+  /api/billing:
+    get:
+      summary: Get current subscription, usage quotas, and available plans (OWNER, ADMIN)
+      responses:
+        '200': { description: Billing summary }
+  /api/billing/checkout:
+    post:
+      summary: Initiate plan upgrade checkout or downgrade to FREE (OWNER only)
+      responses:
+        '200': { description: Checkout session or downgrade result }
+  /api/billing/checkout/complete-test:
+    post:
+      summary: Complete local test checkout session (OWNER only)
+      responses:
+        '200': { description: Subscription upgraded }
+  /api/billing/cancel:
+    post:
+      summary: Toggle subscription cancellation at period end (OWNER only)
+      responses:
+        '200': { description: Cancellation preference updated }
+  /api/webhooks/stripe:
+    post:
+      summary: Idempotent Stripe webhook receiver
+      security: []
+      responses:
+        '200': { description: Webhook processed }
